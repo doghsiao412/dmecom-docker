@@ -34,5 +34,19 @@ class FilterTests(unittest.TestCase):
    with self.assertRaises(ValueError):parse_filters(query,today)
  def test_filter_controls_escape_user_input(self):
   filters=parse_filters({'phone':['\"><script>bad</script>']});page=render_filters(filters,dict(total=0,backed_up=0,page=1,pages=1))
-  self.assertNotIn('<script>',page);self.assertIn('datetime-local',page);self.assertIn('來去電',page)
+  self.assertNotIn('<script>',page);self.assertIn('type="date"',page);self.assertIn('快速選擇日期',page);self.assertIn('來去電',page)
+ def test_date_and_optional_time_fields(self):
+  today=dt.date(2026,11,4)
+  f=parse_filters({'start_date':['2026-10-22'],'start_time':[''],'end_date':['2026-10-23'],'end_time':['17:30']},today)
+  self.assertEqual((f['start'],f['end']),('2026-10-22T00:00:00','2026-10-23T17:30:59'))
+  self.assertEqual(parse_filters({'start_date':[''],'end_date':['']},today)['start'],'')
+  for bad in [{'start_date':[''],'start_time':['09:00']},{'start_date':['2026/10/22']},{'start_date':['2026-10-22'],'start_time':['9點']}]:
+   with self.assertRaises(ValueError):parse_filters(bad,today)
+  page=render_filters(f,dict(total=0,backed_up=0,page=1,pages=1))
+  self.assertIn('value="2026-10-22"',page);self.assertIn('name="end_time" value="17:30"',page);self.assertIn('name="start_time" value=""',page)
+  from recording_filters import quick_ranges
+  r=dict(quick_ranges(today))
+  self.assertEqual(r['本週'],dict(start='2026-11-02T00:00:00',end='2026-11-04T23:59:59'))
+  self.assertEqual(r['上個月'],dict(start='2026-10-01T00:00:00',end='2026-10-31T23:59:59'))
+  self.assertIn('aria-current="true">今天',render_filters(parse_filters({},dt.date.today()),dict(total=0,backed_up=0,page=1,pages=1)))
 if __name__=='__main__':unittest.main()

@@ -26,7 +26,7 @@ from device_storage import DeviceStorage,summary as storage_summary
 from answer import AnswerSettings
 from settings_ui import render_settings,parse_line_form
 from connection_status import ConnectionStatus
-from recording_filters import parse_filters,render_filters,render_pagination,link as filter_link,query_items
+from recording_filters import parse_filters,render_filters,render_pagination,render_range,DATE_KEYS,link as filter_link,query_items
 import recording_query
 from announcement import PickupAnnouncements
 from announcement_ui import render_announcement,render_confirmation
@@ -168,7 +168,8 @@ def stats_page(filters,period):
     if filters['line']:scope.append('線路 '+str(filters['line']))
     if filters['text']:scope.append('通話內容含「'+filters['text']+'」')
     content='<section><div class="section-heading"><div><h2>通話統計</h2><p>範圍：'+esc('，'.join(scope))+'。只讀取 NAS 已備份的索引，不需要答錄機連線。</p></div></div>'
-    content+='<form method="get" action="/stats" class="stats-range">'+''.join(hidden(k,v) for k,v in query_items(filters).items() if k not in ('start','end','page'))+hidden('period',period)+'<div class="filter-grid"><label>開始時間 <input type="datetime-local" name="start" step="1" value="'+esc(filters['start'])+'"></label><label>結束時間 <input type="datetime-local" name="end" step="1" value="'+esc(filters['end'])+'"></label></div><div class="filter-actions"><button>套用範圍</button><a href="'+esc(url(start='',end=''))+'">不限日期</a><a href="'+esc(filter_link(filters,page=1))+'">回到錄音清單</a></div></form>'
+    fields,chips=render_range(filters,lambda page=1,**o:url(**o))
+    content+='<form method="get" action="/stats" class="stats-range">'+''.join(hidden(k,v) for k,v in query_items(filters).items() if k not in ('start','end','page'))+hidden('period',period)+chips+'<div class="filter-grid">'+fields+'</div><div class="filter-actions"><button>套用範圍</button><a href="'+esc(filter_link(filters,page=1))+'">回到錄音清單</a></div></form>'
     content+='<nav class="period-tabs" aria-label="統計週期">'+''.join('<a href="'+esc(url(period=k))+'" aria-current="'+('true' if k==period else 'false')+'">'+v+'</a>' for k,v in recording_query.PERIODS.items())+'</nav>'
     T=result['totals']
     content+='<div class="stat-totals">'+''.join('<div><span>'+label+'</span><strong>'+esc(value)+'</strong></div>' for label,value in [('總筆數',T['total']),('來電',T['incoming']),('去電',T['outgoing']),('來電未接',T['missed']),('有通話未錄音',T['unrecorded']),('錄音總長',recording_query.duration(T['seconds']))])+'</div>'
@@ -303,7 +304,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path=='/stats':
                 period=q.get('period',['month'])[0]
                 if period not in recording_query.PERIODS:raise ValueError('無效統計週期')
-                filters=parse_filters(q) if any(k in q for k in ('start','end','date')) else dict(parse_filters(q),start='',end='')
+                filters=parse_filters(q) if any(k in q for k in DATE_KEYS) else dict(parse_filters(q),start='',end='')
                 self.reply(200,stats_page(filters,period));return
             if u.path=='/recordings/export.xlsx':
                 data,name=export_workbook(parse_filters(q))
