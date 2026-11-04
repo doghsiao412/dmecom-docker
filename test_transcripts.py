@@ -54,6 +54,26 @@ class QueueTests(unittest.TestCase):
         self.assertEqual([i['key'] for i in self.t.claim('mac', 5)], ['0'] if other['key'] != '0' else ['1'])
         self.assertEqual(self.t.request(other['day'], other['key']), 'queued')
 
+    def test_speakers_and_redo_of_older_engine(self):
+        first = self.t.claim('mac', 3)
+        for item in first: self.t.submit(item['day'], item['key'], item['version'], SEGMENTS, 'v1')
+        self.assertEqual(self.t.claim('mac', 5, engine='v1'), [])  # same engine: nothing to redo
+        redo = self.t.claim('mac', 1, engine='v2')[0]
+        self.assertEqual(self.t.get(redo['day'], redo['key'])['status'], 'done')  # old text stays visible
+        speakers = [dict(start=0, end=2, text='歡迎來電', speaker='宣告'), dict(start=2, end=4, text='您好，', speaker='A'),
+                    dict(start=4, end=6, text='維修中心', speaker='A'), dict(start=6, end=8, text='我想問手錶', speaker='B')]
+        self.t.submit(redo['day'], redo['key'], redo['version'], speakers, 'v2')
+        got = self.t.get(redo['day'], redo['key'])
+        self.assertEqual([x['speaker'] for x in got['segments']], ['宣告', 'A', 'A', 'B'])
+        self.assertEqual(self.archive.search(text='手錶')['rows'][0]['transcript'], '宣告：歡迎來電\nA：您好，維修中心\nB：我想問手錶')
+        self.assertEqual(self.t.progress()['outdated'], 2)
+        # A failed redo keeps the older transcript and waits a week.
+        other = self.t.claim('mac', 1, engine='v2')[0]
+        self.t.fail(other['day'], other['key'], other['version'], 'diarizer crashed')
+        self.assertEqual(self.t.get(other['day'], other['key'])['status'], 'done')
+        self.assertEqual([i['key'] for i in self.t.claim('mac', 5, engine='v2')], [k for k in ('0', '1', '2') if k not in (redo['key'], other['key'])])
+        with self.assertRaises(ValueError): clean_segments([dict(start=0, text='a', speaker='x' * 13)])
+
     def test_search_and_export_use_transcript_text(self):
         item = self.t.claim('mac', 1)[0]; self.t.submit(item['day'], item['key'], item['version'], SEGMENTS)
         found = self.archive.search(text='停產')

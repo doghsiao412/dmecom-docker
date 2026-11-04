@@ -1,6 +1,7 @@
 #!/bin/bash
 # Install the DMECOM transcript helper on this Mac.
-# Usage: ./install.sh http://NAS-ADDRESS:8766 TOKEN
+# Usage: ./install.sh http://NAS-ADDRESS:8766 TOKEN [--build]
+# Running it again updates an existing install.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,18 +19,20 @@ APP="$HOME/Library/Application Support/dmecom-transcriber"
 PLIST="$HOME/Library/LaunchAgents/com.dmecom.transcriber.plist"
 LOG="$HOME/Library/Logs/dmecom-transcriber.log"
 mkdir -p "$APP" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+launchctl bootout "gui/$(id -u)/com.dmecom.transcriber" 2>/dev/null || true
 
-# Build from source when the Swift compiler is available, otherwise use the bundled binary.
-# Checking xcode-select first avoids the "install developer tools" dialog on Macs without them.
-if xcode-select -p >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1; then
-  echo "編譯小幫手…"
-  xcrun swiftc -O -parse-as-library -target arm64-apple-macos26.0 Transcriber.swift -o "$APP/dmecom-transcriber"
+# Use the bundled or released binary; pass --build to compile from source instead
+# (needs Xcode or the Command Line Tools, and downloads the FluidAudio package).
+if [[ "${3:-}" == "--build" ]]; then
+  echo "從原始碼編譯小幫手…"
+  swift build -c release
+  cp .build/release/dmecom-transcriber "$APP/dmecom-transcriber"
 elif [[ -x ./dmecom-transcriber ]]; then
   cp ./dmecom-transcriber "$APP/dmecom-transcriber"
 else
   echo "下載編譯好的小幫手…"
-  curl -fsSL -o "$APP/dmecom-transcriber" "https://github.com/doghsiao412/dmecom-docker/releases/latest/download/dmecom-transcriber"
-  chmod 755 "$APP/dmecom-transcriber"
+  curl -fsSL -o "$APP/dmecom-transcriber.new" "https://github.com/doghsiao412/dmecom-docker/releases/latest/download/dmecom-transcriber"
+  chmod 755 "$APP/dmecom-transcriber.new" && mv "$APP/dmecom-transcriber.new" "$APP/dmecom-transcriber"
 fi
 xattr -c "$APP/dmecom-transcriber" 2>/dev/null || true
 codesign --force --sign - "$APP/dmecom-transcriber" >/dev/null 2>&1 || true
@@ -38,7 +41,7 @@ codesign --force --sign - "$APP/dmecom-transcriber" >/dev/null 2>&1 || true
 printf '{"url": "%s", "token": "%s"}\n' "$URL" "$TOKEN" > "$APP/config.json"
 chmod 600 "$APP/config.json"
 
-echo "檢查 NAS 連線與中文語音模型（第一次會下載模型，請稍候）…"
+echo "檢查 NAS 連線、中文語音模型和說話者模型（第一次會下載模型，請稍候）…"
 "$APP/dmecom-transcriber" --check
 
 cat > "$PLIST" <<EOF

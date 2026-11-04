@@ -162,19 +162,21 @@ python3 -m unittest discover -s . -v
 
 ## 通話逐字稿
 
-通話逐字稿由一台 Mac 上的小幫手（`mac-transcriber/`）負責轉換，使用 Apple 內建的語音辨識（SpeechAnalyzer，台灣國語 zh-TW）。辨識完全在 Mac 本機進行，錄音和逐字稿只在 Mac 與 NAS 之間傳送。NAS 只負責存放結果，不做運算。
+通話逐字稿由一台 Mac 上的小幫手（`mac-transcriber/`）負責轉換，使用 Apple 內建的語音辨識（SpeechAnalyzer，台灣國語 zh-TW），再用開源的 [FluidAudio](https://github.com/FluidInference/FluidAudio)（v0.17.7）推測每句話是誰說的。辨識完全在 Mac 本機進行，錄音和逐字稿只在 Mac 與 NAS 之間傳送。NAS 只負責存放結果，不做運算。
 
 - 小幫手向 NAS 領取工作，下載已備份的 PCM，轉成帶時間點的段落後交回。新的電話先轉，舊錄音從最近的往回補。
 - 播放錄音時，播放器下方顯示逐字稿：會標出正在講的那句，點句子就跳到那個時間點。還沒轉的電話可以按「優先轉這通」插隊，轉失敗的可以重新轉換。
 - 錄音清單新增「通話內容」條件，可搜尋已轉好的逐字稿，結果會顯示命中的片段。統計和 Excel 匯出也會套用這個條件，Excel 另外多一欄逐字稿。
+- 逐字稿會標出「說話者 A／B」，開頭的錄音宣告另外標成「語音宣告」。說話者是依聲音特徵推測的，電話是 8 kHz 單聲道、雙方混在同一軌，實測 5 通約一半分得像樣，所以畫面上會註明「僅供參考」。匯出和搜尋用的文字會一人一行，例如 `A：您好`。
+- 小幫手升級後，較早轉好、還沒有分說話者的逐字稿會在新電話都轉完後重新處理；處理期間舊逐字稿照常顯示。
 - 側欄「逐字稿」（`/transcripts`）顯示轉換進度、小幫手最後連線時間、失敗清單和安裝指令。
 
-需求：Apple 晶片的 Mac，macOS 26 以上。安裝方式是把 `mac-transcriber` 資料夾複製到 Mac，在「逐字稿」頁複製安裝指令到終端機執行：
+需求：Apple 晶片的 Mac，macOS 26 以上。在「逐字稿」頁複製安裝指令，到那台 Mac 的終端機執行；指令會從 GitHub 下載並安裝，再執行一次就是更新：
 
 ```sh
-cd ~/Downloads/mac-transcriber && ./install.sh http://NAS位址:8766 連線金鑰
+cd ~/Downloads && curl -fsSL https://github.com/doghsiao412/dmecom-docker/archive/refs/heads/main.tar.gz | tar xz && cd dmecom-docker-main/mac-transcriber && ./install.sh http://NAS位址:8766 連線金鑰
 ```
 
-安裝腳本會先編譯小幫手（需要 Xcode 或 Command Line Tools；也可以直接放入編譯好的 `dmecom-transcriber`），接著確認 NAS 連線、下載中文語音模型，最後設成登入後自動在背景執行（LaunchAgent）。執行記錄寫在 `~/Library/Logs/dmecom-transcriber.log`，執行 `./uninstall.sh` 可以移除。
+安裝腳本預設下載 GitHub Release 裡編譯好的小幫手（不需要 Xcode）；加上第三個參數 `--build` 則用 `swift build` 從原始碼編譯。接著確認 NAS 連線、下載中文語音模型和約 21 MB 的說話者模型，最後設成登入後自動在背景執行（LaunchAgent）。執行記錄寫在 `~/Library/Logs/dmecom-transcriber.log`，執行 `./uninstall.sh` 可以移除。
 
 有工作時，小幫手會讓 Mac 保持清醒；佇列清空後，就恢復系統原本的睡眠設定。Mac 睡眠或關機時轉換會暫停，恢復後自動接續。連線金鑰在第一次啟動時自動產生，存在資料目錄的 `transcriber.json`；小幫手的接口用這把金鑰驗證，不接受管理台以外的表單來源。

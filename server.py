@@ -356,8 +356,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data,dict):raise ValueError('請求格式無效')
             worker=str(data.get('worker','mac'))
             if self.path=='/api/transcriber/claim':
-                if data.get('peek'):TRANSCRIPTS.touch(worker);result=dict(items=[])
-                else:result=dict(items=TRANSCRIPTS.claim(worker,int(data.get('limit',1))))
+                if data.get('peek'):TRANSCRIPTS.touch(worker,str(data.get('engine','')));result=dict(items=[])
+                else:result=dict(items=TRANSCRIPTS.claim(worker,int(data.get('limit',1)),str(data.get('engine',''))))
             elif self.path=='/api/transcriber/result':
                 day,key=recording_key(dict(date=data.get('day',''),key=data.get('key','')))
                 if data.get('error'):TRANSCRIPTS.fail(day,key,data.get('version',''),data['error'],worker);result=dict(ok=True)
