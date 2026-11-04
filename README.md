@@ -31,24 +31,26 @@ DMECOM DAR-A4100LS 電話錄音機的 Docker／NAS 管理台。以 NAS 保存錄
 
 ## Docker 安裝
 
+用 SSH 登入 NAS 後執行：
+
 ```sh
 git clone https://github.com/doghsiao412/dmecom-docker.git
 cd dmecom-docker
-cp config.example.json config.json
-cp .env.example .env
-mkdir -p state
+./setup.sh
 ```
 
-1. 修改 `config.json` 的設備 MAC、帳號與密碼。範例 MAC 為合成值，必須換成自己的設備。
-2. 修改 `.env` 的 `DMECOM_UID`、`DMECOM_GID` 與 `DMECOM_DATA_DIR`，對應 NAS 上的使用者及資料共用資料夾。預設資料位置為 `/volume1/電話錄音`。
-3. 確認該使用者能讀取 `config.json`，並能寫入資料資料夾及 `state/`。
-4. 啟動：
+安裝精靈會依序詢問四件事，再自動建立映像、寫好設定並啟動：
 
-```sh
-chmod 600 config.json
-docker compose up -d --build
-docker compose ps
-```
+1. 錄音存放的資料夾，例如 `/volume1/電話錄音`。不存在時可以直接建立；容器會用這個資料夾擁有者的 UID／GID 執行。
+2. 答錄機的 IP 或 MAC。輸入 IP 時會自動查出 MAC，並確認 6066 連接埠能連線；之後答錄機換 IP，程式會用 MAC 重新找到它。
+3. 答錄機的帳號密碼，和 Windows 管理程式用的相同。密碼輸入時不會顯示。
+4. 管理台只開在 NAS 本機（建議，再用 Tailscale Serve 或反向代理開放），或開放給整個區網。
+
+完成後會顯示答錄機是否連上，以及管理台網址。要修改設定，重新執行 `./setup.sh` 即可；直接按 Enter 會保留目前的值，舊的 `config.json` 會備份成 `config.json.bak`。只想儲存設定、先不啟動，可以加上 `--no-start`。
+
+Synology 需先在套件中心安裝 Container Manager。精靈只需要 NAS 內建的 bash，設定檔由程式映像裡的 Python 產生。
+
+也可以手動設定：複製 `config.example.json` 為 `config.json`、`.env.example` 為 `.env`，依下方「設定範例」填寫，`chmod 600 config.json` 後執行 `docker compose up -d --build`。
 
 服務預設只監聽 NAS 的 `127.0.0.1:8766`。可使用既有 Tailscale Serve TCP 代理，將對外的 TCP 8766 轉送至 `127.0.0.1:8766`，或配置適當的反向代理。
 
