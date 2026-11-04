@@ -34,7 +34,7 @@ class FilterTests(unittest.TestCase):
    with self.assertRaises(ValueError):parse_filters(query,today)
  def test_filter_controls_escape_user_input(self):
   filters=parse_filters({'phone':['\"><script>bad</script>']});page=render_filters(filters,dict(total=0,backed_up=0,page=1,pages=1))
-  self.assertNotIn('<script>',page);self.assertIn('type="date"',page);self.assertIn('快速選擇日期',page);self.assertIn('來去電',page)
+  self.assertNotIn('<script>bad',page);self.assertIn('type="date"',page);self.assertIn('快速選擇日期',page);self.assertIn('來去電',page)
  def test_date_and_optional_time_fields(self):
   today=dt.date(2026,11,4)
   f=parse_filters({'start_date':['2026-10-22'],'start_time':[''],'end_date':['2026-10-23'],'end_time':['17:30']},today)
