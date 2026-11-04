@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import threading
 import recording_query
+import transcripts
 import time
 import wave
 from discovery import DiscoveryError
@@ -62,6 +63,7 @@ class Archive:
             db.executescript('''CREATE TABLE IF NOT EXISTS recordings(day TEXT, key TEXT, row_json TEXT, version TEXT, saved_version TEXT, pcm TEXT, raw_hash TEXT, error TEXT, PRIMARY KEY(day,key));
             CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, checked TEXT, error TEXT);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);''')
+            db.execute(transcripts.SCHEMA)
             columns={r[1] for r in db.execute('PRAGMA table_info(recordings)')}
             for name,kind in [('pcm_hash','TEXT'),('pcm_size','INTEGER'),('skipped_version','TEXT'),('skipped_at','TEXT')]:
                 if name not in columns:db.execute('ALTER TABLE recordings ADD COLUMN '+name+' '+kind)
@@ -75,20 +77,22 @@ class Archive:
     def _decode(self,data):
         out=[]
         for r in data:
-            row=normalize_record(json.loads(r['row_json']));row.update(day=r['day'],key=r['key'],backed_up=r['saved_version']==r['version'] and bool(r['pcm']) and (self.root/r['pcm']).is_file(),error=r['error'],version=r['version'],skipped=r['skipped_version']==r['version'],skipped_at=r['skipped_at'] if r['skipped_version']==r['version'] else None);out.append(row)
+            row=normalize_record(json.loads(r['row_json']));row.update(day=r['day'],key=r['key'],backed_up=r['saved_version']==r['version'] and bool(r['pcm']) and (self.root/r['pcm']).is_file(),error=r['error'],version=r['version'],skipped=r['skipped_version']==r['version'],skipped_at=r['skipped_at'] if r['skipped_version']==r['version'] else None)
+            if 'transcript' in r.keys():row['transcript']=r['transcript']
+            out.append(row)
         return out
     def rows(self,day):
         dt.date.fromisoformat(day)
         with self.db() as db:data=db.execute('SELECT * FROM recordings WHERE day=? ORDER BY json_extract(row_json,\'$.RecDate\')',(day,)).fetchall()
         return self._decode(data)
-    def search(self,start='',end='',phone='',direction='ALL',page=1,page_size=100,call_type='ALL',line=0,min_seconds=None,max_seconds=None,sort='time'):
+    def search(self,start='',end='',phone='',direction='ALL',page=1,page_size=100,call_type='ALL',line=0,min_seconds=None,max_seconds=None,sort='time',text=''):
         if page<1 or not 1<=page_size<=200:raise ValueError('無效分頁條件')
         if sort not in recording_query.SORTS:raise ValueError('無效排序方式')
-        where,args=recording_query.where_clause(start,end,phone,direction,call_type,line,min_seconds,max_seconds)
+        where,args=recording_query.where_clause(start,end,phone,direction,call_type,line,min_seconds,max_seconds,text)
         with self.db() as db:
             total,saved=db.execute('SELECT count(*),coalesce(sum(CASE WHEN saved_version=version AND pcm IS NOT NULL THEN 1 ELSE 0 END),0) FROM recordings'+where,args).fetchone()
             pages=max(1,(total+page_size-1)//page_size);page=min(page,pages)
-            data=db.execute("SELECT * FROM recordings"+where+" ORDER BY "+recording_query.SORTS[sort][1]+" LIMIT ? OFFSET ?",args+[page_size,(page-1)*page_size]).fetchall()
+            data=db.execute("SELECT *,"+transcripts.TEXT_SQL+" FROM recordings"+where+" ORDER BY "+recording_query.SORTS[sort][1]+" LIMIT ? OFFSET ?",args+[page_size,(page-1)*page_size]).fetchall()
         return dict(rows=self._decode(data),total=total,backed_up=saved,page=page,pages=pages,page_size=page_size)
     def export(self,limit=100000,sort='time',page=None,**filters):
         if sort not in recording_query.SORTS:raise ValueError('無效排序方式')
@@ -96,7 +100,7 @@ class Archive:
         with self.db() as db:
             total=db.execute('SELECT count(*) FROM recordings'+where,args).fetchone()[0]
             if total>limit:raise ValueError('符合 %d 筆，超過匯出上限 %d 筆，請縮小範圍'%(total,limit))
-            data=db.execute("SELECT * FROM recordings"+where+" ORDER BY "+recording_query.SORTS[sort][1],args).fetchall()
+            data=db.execute("SELECT *,"+transcripts.TEXT_SQL+" FROM recordings"+where+" ORDER BY "+recording_query.SORTS[sort][1],args).fetchall()
         return self._decode(data)
     def statistics(self,period='day',sort=None,page=None,**filters):
         if period not in recording_query.PERIODS:raise ValueError('無效統計週期')

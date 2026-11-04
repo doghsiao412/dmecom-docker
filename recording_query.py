@@ -6,6 +6,7 @@ RecType labels come from PhoneRec.exe (switch at 0x45aed2, table 0x45b89c):
 import datetime as dt
 import io
 import zipfile
+import transcripts
 from xml.sax.saxutils import escape
 
 REC_TYPES={1:'去電錄音',2:'來電錄音',3:'音頻錄音',4:'來電未接',5:'去電未錄音',6:'來電未錄音',7:'自動回應'}
@@ -21,7 +22,7 @@ TYPE="coalesce(json_extract(row_json,'$.RecType'),0)"
 
 def type_label(row):return REC_TYPES.get(row.get('RecType'),'未知類型')
 
-def where_clause(start='',end='',phone='',direction='ALL',call_type='ALL',line=0,min_seconds=None,max_seconds=None):
+def where_clause(start='',end='',phone='',direction='ALL',call_type='ALL',line=0,min_seconds=None,max_seconds=None,text=''):
     if direction not in ('ALL','IN','OUT','UNKNOWN'):raise ValueError('無效來去電條件')
     if call_type not in CALL_TYPES:raise ValueError('無效通話類型')
     if line not in (0,1,2,3,4):raise ValueError('無效線路')
@@ -42,6 +43,9 @@ def where_clause(start='',end='',phone='',direction='ALL',call_type='ALL',line=0
     if line:clauses.append("json_extract(row_json,'$.RecChannel')=?");args.append(line-1)
     if min_seconds is not None:clauses.append("coalesce(json_extract(row_json,'$.RecTime'),0)>=?");args.append(min_seconds)
     if max_seconds is not None:clauses.append("coalesce(json_extract(row_json,'$.RecTime'),0)<=?");args.append(max_seconds)
+    if text:
+        if len(text)>80:raise ValueError('通話內容查詢最多 80 個字元')
+        sql,extra=transcripts.content_clause(text);clauses.append(sql);args.extend(extra)
     return (' WHERE '+' AND '.join(clauses) if clauses else ''),args
 
 def period_key(period):
@@ -85,7 +89,7 @@ def xlsx(header,rows,sheet='錄音'):
     lines=[]
     for y,values in enumerate([header]+list(rows),1):
         lines.append('<row r="%d">%s</row>'%(y,''.join(_cell(column(x)+str(y),v) for x,v in enumerate(values,1))))
-    widths=''.join('<col min="%d" max="%d" width="%d" customWidth="1"/>'%(i,i,w) for i,w in enumerate([20,6,8,12,16,10,10,8,12],1))
+    widths=''.join('<col min="%d" max="%d" width="%d" customWidth="1"/>'%(i,i,w) for i,w in enumerate([20,6,8,12,16,10,10,8,12,80],1))
     files={
         '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
         '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
@@ -98,8 +102,8 @@ def xlsx(header,rows,sheet='錄音'):
         for name,text in files.items():z.writestr(name,text.encode())
     return out.getvalue()
 
-EXPORT_HEADER=['時間','線路','來去電','類型','電話','錄音秒數','通話秒數','響鈴次數','備份狀態']
+EXPORT_HEADER=['時間','線路','來去電','類型','電話','錄音秒數','通話秒數','響鈴次數','備份狀態','逐字稿']
 def export_row(row):
     status='已備份' if row['backed_up'] else '已略過' if row['skipped'] else '待重試' if row['error'] else '等待備份' if row.get('has_audio') else '無音檔'
     return [row['timestamp'].replace('T',' '),row['RecChannel']+1,row['direction'],type_label(row),row['PhoneNumber'] or '',
-            int(row.get('RecTime') or 0),int(row.get('TalkTime') or 0),int(row.get('RingTime') or 0),status]
+            int(row.get('RecTime') or 0),int(row.get('TalkTime') or 0),int(row.get('RingTime') or 0),status,row.get('transcript') or '']

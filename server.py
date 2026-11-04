@@ -39,6 +39,8 @@ from recording_ui import recording_player
 from retry_ui import render_retries
 from live_monitor import LiveMonitor,LiveError
 from live_ui import render_live
+from transcripts import Transcripts,snippet
+from transcripts_ui import render_transcripts
 ROOT=Path(__file__).resolve().parent
 os.umask(0o077)
 CONFIG=json.loads(Path(os.environ.get('DMECOM_CONFIG',str(ROOT/'config.json'))).read_text())
@@ -87,6 +89,7 @@ ANSWER=AnswerSettings(DATA,device)
 PICKUP=PickupAnnouncements(DATA,device)
 VOICE_NAMES=VoiceNames(DATA)
 DEVICE_VOICES=DeviceVoices(DATA,device,VOICES,VOICE_NAMES)
+TRANSCRIPTS=Transcripts(ARCHIVE,DATA)
 
 def verify_pickup_voice(c,plan):
     for name in {plan['after'][str(n)]['file'] for n in plan['lines'] if plan['after'][str(n)]['enabled']}:
@@ -119,7 +122,7 @@ def main_page(filters,message=''):
     for key,label in [('saved','已備份'),('total','已找到錄音'),('failed','待重試')]:
         tag='a' if key=='failed' else 'div'
         content+='<'+tag+(' href="/backup/retries" aria-label="管理待重試錄音"' if key=='failed' else '')+' class="stat'+(' metric-warning' if key=='failed' and s[key] else '')+'"><span>'+label+'</span><strong id="'+key+'">'+str(s[key])+'</strong><small>'+('點此管理' if key=='failed' else '筆錄音')+'</small></'+tag+'> '
-    content+='</div><p class="retry-skipped-link"><a href="/backup/retries?view=skipped">已略過 <span id="skipped">'+str(s['skipped'])+'</span> 筆 · 管理重試錄音</a></p><div class="backup-progress"><p id="progress"></p><p class="error" id="backup-error"></p><small id="timing"></small></div><details><summary>備份位置與說明</summary><p>儲存位置：<code>/volume1/電話錄音</code>，錄音保存在 pcm。系統會補抓設備可提供的歷史錄音；已刪除或覆寫的錄音無法補抓。</p></details></section>'
+    content+='</div><p class="retry-skipped-link"><a href="/backup/retries?view=skipped">已略過 <span id="skipped">'+str(s['skipped'])+'</span> 筆 · 管理重試錄音</a></p><div class="backup-progress"><p id="progress"></p><p class="error" id="backup-error"></p><small id="timing"></small></div>'+transcript_line()+'<details><summary>備份位置與說明</summary><p>儲存位置：<code>/volume1/電話錄音</code>，錄音保存在 pcm。系統會補抓設備可提供的歷史錄音；已刪除或覆寫的錄音無法補抓。</p></details></section>'
     content+='<section><h2>本地錄音</h2>'+render_filters(filters,result)
     if not rows:content+='<p class="muted">沒有符合條件的本地記錄；可調整篩選範圍。歷史備份仍在回溯時，較早日期會陸續出現。</p>'
     else:
@@ -130,10 +133,26 @@ def main_page(filters,message=''):
             action='<div class="recording-actions"><button type="button" class="recording-play" data-recording-src="'+esc(source)+'" data-recording-label="'+esc(title)+'" aria-label="播放 '+esc(title)+'" aria-pressed="false">'+icon('play')+'<span class="play-label">播放</span></button>'+form('/download',hidden('date',r['day'])+hidden('key',r['key'])+'<button>下載 WAV</button>')+'</div>' if r['backed_up'] else ('<a href="/backup/retries?view=skipped">已略過備份</a>' if r['skipped'] else '<a class="error" href="/backup/retries">備份待重試</a>' if r['error'] else '等待備份' if r['has_audio'] else '無音檔')
             tag={'撥入':'incoming','撥出':'outgoing'}.get(r['direction'],'')
             kind=r.get('RecType');note='<span class="type-note'+(' auto' if kind==7 else '')+'">'+esc(recording_query.type_label(r))+'</span>' if kind in (4,5,6,7) else ''
-            content+='<tr><td><time>'+esc(r['timestamp'].replace('T',' '))+'</time></td><td>'+esc(r['RecChannel']+1)+'</td><td><span class="direction-tag '+tag+'">'+esc(r['direction'])+'</span>'+note+'</td><td><span class="phone-number">'+esc(r['PhoneNumber'])+'</span></td><td>'+esc(r['RecTime'])+'</td><td>'+action+'</td></tr>'
+            content+='<tr><td><time>'+esc(r['timestamp'].replace('T',' '))+'</time></td><td>'+esc(r['RecChannel']+1)+'</td><td><span class="direction-tag '+tag+'">'+esc(r['direction'])+'</span>'+note+'</td><td><span class="phone-number">'+esc(r['PhoneNumber'])+'</span>'+transcript_cell(r,filters['text'])+'</td><td>'+esc(r['RecTime'])+'</td><td>'+action+'</td></tr>'
         content+='</table></div>'+render_pagination(filters,result)
     content+='</section><script>async function update(){try{const s=await(await fetch("/api/status")).json();for(const k of ["saved","total","failed","skipped"])document.getElementById(k).textContent=s[k];document.getElementById("failed").closest(".stat").classList.toggle("metric-warning",s.failed>0);document.getElementById("progress").textContent=(s.phase||"準備首次備份")+(s.current_date?" · 處理日期 "+s.current_date:"")+" · 已掃描 "+s.scanned_days+" 天";document.getElementById("backup-error").textContent=s.error||"";document.getElementById("timing").textContent="上次完整成功："+(s.last_success||"首次備份尚未完成").replace("T"," ")+"　下次執行："+(s.running?"本輪結束後依設定間隔":(s.next_backup||"即將開始").replace("T"," "));let b=document.getElementById("backup-button");b.disabled=s.running;b.textContent=s.running?"備份進行中":"立即備份";}catch(e){}}update();setInterval(update,6000)</script>'
-    return shell('錄音與自動備份',content+recording_player())
+    return shell('錄音與自動備份',content+recording_player(CSRF))
+
+def transcript_line():
+    p=TRANSCRIPTS.progress()
+    return '<p class="retry-skipped-link"><a href="/transcripts">逐字稿：已轉 '+str(p['done'])+'／'+str(p['ready'])+' 通 · 查看進度</a></p>'
+
+def transcript_cell(row,query):
+    text=row.get('transcript')
+    if text is None:return ''
+    if not query:return '<span class="transcript-tag">逐字稿</span>'
+    part=esc(snippet(text,query))
+    return '<span class="transcript-snippet">'+part.replace(esc(query),'<mark>'+esc(query)+'</mark>')+'</span>'
+
+def recording_key(args):
+    day=args['date'];dt.date.fromisoformat(day);key=args['key']
+    if not key or len(key)>128:raise ValueError('無效錄音識別資料')
+    return day,key
 
 def stats_page(filters,period):
     result=ARCHIVE.statistics(period=period,**{k:v for k,v in filters.items() if k not in ('page','sort')})
@@ -147,6 +166,7 @@ def stats_page(filters,period):
     if filters['direction']!='ALL':scope.append({'IN':'撥入','OUT':'撥出','UNKNOWN':'未知'}[filters['direction']])
     if filters['call_type']!='ALL':scope.append(recording_query.CALL_TYPES[filters['call_type']][0])
     if filters['line']:scope.append('線路 '+str(filters['line']))
+    if filters['text']:scope.append('通話內容含「'+filters['text']+'」')
     content='<section><div class="section-heading"><div><h2>通話統計</h2><p>範圍：'+esc('，'.join(scope))+'。只讀取 NAS 已備份的索引，不需要答錄機連線。</p></div></div>'
     content+='<form method="get" action="/stats" class="stats-range">'+''.join(hidden(k,v) for k,v in query_items(filters).items() if k not in ('start','end','page'))+hidden('period',period)+'<div class="filter-grid"><label>開始時間 <input type="datetime-local" name="start" step="1" value="'+esc(filters['start'])+'"></label><label>結束時間 <input type="datetime-local" name="end" step="1" value="'+esc(filters['end'])+'"></label></div><div class="filter-actions"><button>套用範圍</button><a href="'+esc(url(start='',end=''))+'">不限日期</a><a href="'+esc(filter_link(filters,page=1))+'">回到錄音清單</a></div></form>'
     content+='<nav class="period-tabs" aria-label="統計週期">'+''.join('<a href="'+esc(url(period=k))+'" aria-current="'+('true' if k==period else 'false')+'">'+v+'</a>' for k,v in recording_query.PERIODS.items())+'</nav>'
@@ -272,6 +292,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if u.path=='/api/device-settings':self.reply(200,json.dumps(dict(clock=CLOCK.snapshot(),storage=STORAGE.snapshot(),answer=ANSWER.snapshot()),ensure_ascii=False),'application/json');return
             if u.path=='/api/connection':self.reply(200,json.dumps(dict(connection=CONNECTION.snapshot(),backup=BACKUP.status()),ensure_ascii=False),'application/json');return
+            if u.path=='/api/transcript':
+                day,key=recording_key({k:v[0] for k,v in q.items()})
+                self.reply(200,json.dumps(TRANSCRIPTS.get(day,key),ensure_ascii=False),'application/json');return
+            if u.path=='/transcripts':
+                base='http://'+self.headers.get('Host','')
+                self.reply(200,shell('逐字稿',render_transcripts(TRANSCRIPTS.progress(),TRANSCRIPTS.token(),base,CSRF,q.get('message',[''])[0])));return
             if u.path=='/api/status':self.reply(200,json.dumps(BACKUP.status(),ensure_ascii=False),'application/json');return
             if u.path=='/':self.reply(200,main_page(parse_filters(q),q.get('message',[''])[0]));return
             if u.path=='/stats':
@@ -320,9 +346,35 @@ class Handler(BaseHTTPRequestHandler):
             print(json.dumps(dict(event='form_source_rejected',origin=self.headers.get('Origin'),host=self.headers.get('Host'),fetch_site=self.headers.get('Sec-Fetch-Site')),ensure_ascii=False),flush=True)
             raise
         return args
+    def helper_api(self):
+        if not TRANSCRIPTS.authorized(self.headers.get('Authorization','')):
+            self.reply(401,json.dumps(dict(error='金鑰不正確'),ensure_ascii=False),'application/json');return
+        try:
+            n=int(self.headers.get('Content-Length','0'))
+            if not 0<=n<=4*1024*1024:raise ValueError('請求大小超出限制')
+            data=json.loads(self.rfile.read(n) or b'{}')
+            if not isinstance(data,dict):raise ValueError('請求格式無效')
+            worker=str(data.get('worker','mac'))
+            if self.path=='/api/transcriber/claim':
+                if data.get('peek'):TRANSCRIPTS.touch(worker);result=dict(items=[])
+                else:result=dict(items=TRANSCRIPTS.claim(worker,int(data.get('limit',1))))
+            elif self.path=='/api/transcriber/result':
+                day,key=recording_key(dict(date=data.get('day',''),key=data.get('key','')))
+                if data.get('error'):TRANSCRIPTS.fail(day,key,data.get('version',''),data['error'],worker);result=dict(ok=True)
+                else:result=dict(ok=True,segments=TRANSCRIPTS.submit(day,key,data.get('version',''),data.get('segments'),data.get('engine',''),worker))
+            else:self.reply(404,json.dumps(dict(error='Not found')),'application/json');return
+            self.reply(200,json.dumps(result,ensure_ascii=False),'application/json')
+        except (ValueError,KeyError,TypeError) as e:self.reply(400,json.dumps(dict(error=str(e)),ensure_ascii=False),'application/json')
     def do_POST(self):
+        if self.path.startswith('/api/transcriber/'):self.helper_api();return
         try:
             args=self.arguments()
+            if self.path=='/transcripts/request':
+                try:status=TRANSCRIPTS.request(*recording_key(args));self.reply(200,json.dumps(dict(status=status)),'application/json')
+                except (ValueError,KeyError) as e:self.reply(409,json.dumps(dict(error=str(e)),ensure_ascii=False),'application/json')
+                return
+            if self.path=='/transcripts/retry':
+                TRANSCRIPTS.request(*recording_key(args));self.redirect('/transcripts?message='+urllib.parse.quote('已排入重新轉換'));return
             if self.path=='/backup/retries/action':
                 operation=args.get('operation','');count=ARCHIVE.retry_action(args.get('items',[]),operation)
                 if operation=='retry':BACKUP.wake.set()

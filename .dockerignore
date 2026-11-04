@@ -37,3 +37,6 @@
 !live_ui.py
 
 !retry_ui.py
+
+!transcripts.py
+!transcripts_ui.py

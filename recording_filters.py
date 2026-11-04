@@ -37,15 +37,17 @@ def parse_filters(query,today=None):
         return int(text)
     min_seconds,max_seconds=seconds('min_seconds'),seconds('max_seconds')
     if min_seconds is not None and max_seconds is not None and min_seconds>max_seconds:raise ValueError('最短秒數不可大於最長秒數')
+    text=value('text').strip()
+    if len(text)>80:raise ValueError('通話內容查詢最多 80 個字元')
     sort=value('sort','time')
     if sort not in SORTS:raise ValueError('無效排序方式')
-    return dict(start=start,end=end,phone=phone,direction=direction,page=page,call_type=call_type,line=line,min_seconds=min_seconds,max_seconds=max_seconds,sort=sort)
+    return dict(start=start,end=end,phone=phone,direction=direction,page=page,call_type=call_type,line=line,min_seconds=min_seconds,max_seconds=max_seconds,sort=sort,text=text)
 
-KEYS=('start','end','phone','direction','page','call_type','line','min_seconds','max_seconds','sort')
+KEYS=('start','end','phone','direction','page','call_type','line','min_seconds','max_seconds','sort','text')
 def query_items(filters,**overrides):
     data={k:v for k,v in filters.items() if k in KEYS};data.update(overrides)
     # Keep URLs short: drop defaults.
-    defaults=dict(call_type='ALL',line=0,min_seconds=None,max_seconds=None,sort='time')
+    defaults=dict(call_type='ALL',line=0,min_seconds=None,max_seconds=None,sort='time',text='')
     return {k:('' if v is None else v) for k,v in data.items() if not (k in defaults and v==defaults[k])}
 
 def link(filters,**overrides):
@@ -61,7 +63,7 @@ def number(value):return '' if value is None else str(value)
 
 def render_filters(filters,result):
     choices=[('ALL','全部'),('IN','撥入 IN'),('OUT','撥出 OUT'),('UNKNOWN','未知')]
-    body='<form method="get" action="/" id="recording-filters"><div class="filter-grid"><label>開始時間 <input type="datetime-local" name="start" step="1" value="'+esc(filters['start'])+'"></label><label>結束時間 <input type="datetime-local" name="end" step="1" value="'+esc(filters['end'])+'"></label><label>電話 <input type="search" name="phone" maxlength="80" placeholder="完整或部分號碼" value="'+esc(filters['phone'])+'"></label><label>來去電 <select name="direction">'+''.join('<option value="'+value+'"'+(' selected' if value==filters['direction'] else '')+'>'+label+'</option>' for value,label in choices)+'</select></label><label>通話類型 '+select('call_type',[(k,v[0]) for k,v in CALL_TYPES.items()],filters['call_type'])+'</label><label>線路 '+select('line',[('0','全部')]+[(str(n),'線路 '+str(n)) for n in range(1,5)],str(filters['line']))+'</label><label>秒數 <span class="seconds-range"><input type="number" name="min_seconds" min="0" max="86400" inputmode="numeric" placeholder="最短" aria-label="最短秒數" value="'+number(filters['min_seconds'])+'"><span>～</span><input type="number" name="max_seconds" min="0" max="86400" inputmode="numeric" placeholder="最長" aria-label="最長秒數" value="'+number(filters['max_seconds'])+'"></span></label><label>排序 '+select('sort',[(k,v[0]) for k,v in SORTS.items()],filters['sort'])+'</label></div><div class="filter-actions"><button>篩選錄音</button><a href="/">重設為今天</a><a href="'+esc(link(filters,start='',end='',page=1))+'">不限日期</a><a href="'+esc(stats_link(filters))+'">統計</a><a href="'+esc(export_link(filters))+'">匯出 Excel</a></div></form><small>時間以台北當地時間為準，包含起迄秒數；電話支援部分號碼，所有條件會同時套用。秒數指錄音長度，未接來電為 0。</small>'
+    body='<form method="get" action="/" id="recording-filters"><div class="filter-grid"><label>開始時間 <input type="datetime-local" name="start" step="1" value="'+esc(filters['start'])+'"></label><label>結束時間 <input type="datetime-local" name="end" step="1" value="'+esc(filters['end'])+'"></label><label>電話 <input type="search" name="phone" maxlength="80" placeholder="完整或部分號碼" value="'+esc(filters['phone'])+'"></label><label>通話內容 <input type="search" name="text" maxlength="80" placeholder="逐字稿關鍵字" value="'+esc(filters['text'])+'"></label><label>來去電 <select name="direction">'+''.join('<option value="'+value+'"'+(' selected' if value==filters['direction'] else '')+'>'+label+'</option>' for value,label in choices)+'</select></label><label>通話類型 '+select('call_type',[(k,v[0]) for k,v in CALL_TYPES.items()],filters['call_type'])+'</label><label>線路 '+select('line',[('0','全部')]+[(str(n),'線路 '+str(n)) for n in range(1,5)],str(filters['line']))+'</label><label>秒數 <span class="seconds-range"><input type="number" name="min_seconds" min="0" max="86400" inputmode="numeric" placeholder="最短" aria-label="最短秒數" value="'+number(filters['min_seconds'])+'"><span>～</span><input type="number" name="max_seconds" min="0" max="86400" inputmode="numeric" placeholder="最長" aria-label="最長秒數" value="'+number(filters['max_seconds'])+'"></span></label><label>排序 '+select('sort',[(k,v[0]) for k,v in SORTS.items()],filters['sort'])+'</label></div><div class="filter-actions"><button>篩選錄音</button><a href="/">重設為今天</a><a href="'+esc(link(filters,start='',end='',page=1))+'">不限日期</a><a href="'+esc(stats_link(filters))+'">統計</a><a href="'+esc(export_link(filters))+'">匯出 Excel</a></div></form><small>時間以台北當地時間為準，包含起迄秒數；電話支援部分號碼，所有條件會同時套用。秒數指錄音長度，未接來電為 0。通話內容只搜尋已轉好的逐字稿。</small>'
     body+='<p>符合 '+str(result['total'])+' 筆記錄 · '+str(result['backed_up'])+' 筆已備份'
     if result['total']:body+=' · 第 '+str(result['page'])+'／'+str(result['pages'])+' 頁'
     return body+'</p>'
