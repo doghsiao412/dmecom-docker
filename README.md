@@ -125,6 +125,27 @@ python3 -m unittest discover -s . -v
 
 測試使用暫存目錄、合成音訊及模擬設備，不需要提供正式帳密或連線錄音機。涵蓋 MAC 核對、備份續傳、PCM 完整性、時間與線路設定、變更還原、宣告開關、語音檔管理、播放的 HTTP 範圍請求及顯示名稱保存。
 
+暫存目錄至少需要約 1 GB 可用空間：備份程式在剩餘空間少於 512 MB 時會暫停並等待重試，空間太小時備份相關測試會一直等待。
+
+## 部署與還原
+
+在開發用的電腦上，以 `deploy.sh` 把目前 commit 的版本部署到 NAS：
+
+```sh
+./deploy.sh admin@nas-address
+```
+
+NAS 位址也可寫在 `.deploy.env`（已列入 `.gitignore`，不會上傳），之後直接執行 `./deploy.sh`：
+
+```sh
+DMECOM_HOST=admin@nas-address
+DMECOM_DIR=/volume1/docker/dmecom
+```
+
+腳本會依序：上傳目前 commit、保留還原點（映像檔標記 `before-deploy-日期時間` 及被覆蓋檔案的副本，存在 NAS 專案的 `.deploy/`）、建置、在斷網的暫時容器中執行完整測試、重建容器並等待健康檢查。測試失敗時不會動到運作中的容器；新容器未通過健康檢查時，自動換回先前的映像檔與檔案。有未 commit 的修改時會拒絕部署。NAS 使用者需可免密碼以 sudo 執行 docker；`config.json`、`.env`、`state/` 與錄音資料不受影響。預設保留最近 5 個還原點。
+
+還原方式：在倉庫 `git revert` 後重新部署；或在 NAS 上把還原點標記改回 `dmecom-nas:local`，並解開 `.deploy/files-before-deploy-…tar` 後執行 `docker compose up -d --no-build`。
+
 ## 原始碼與資料分離
 
 `.gitignore` 排除帳密設定、`.env`、錄音、資料庫、定位快取、操作記錄及音訊檔；`.dockerignore` 只允許建置所需的原始碼。請以 `config.example.json` 與 `.env.example` 作為範本，勿將自己的執行資料放進倉庫。

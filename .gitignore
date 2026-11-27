@@ -34,3 +34,5 @@ venv/
 *.zip
 *.exe
 *.bin
+/.deploy.env
+/.deploy/
