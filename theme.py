@@ -17,9 +17,10 @@ SHADOW=('box-shadow','text-shadow')
 SURFACE=('background','background-color','border','border-top','border-right','border-bottom','border-left',
          'border-color','outline','outline-color','border-top-color','border-bottom-color')
 # Exact values whose dark form is chosen by hand: page, surfaces and the translucent top bar.
-FIXED={'#f5f7fb':'#0d1219','#f5f7fbef':'#0d1219ef','#fff':'#151c26','#ffffff':'#151c26','#14223b66':'#00000099'}
-TOKENS=(':root{color-scheme:dark;--blue:#5b93f0;--blue-weak:#1a2840;--ink:#e3e9f2;--muted:#9aa8bc;'
-        '--line:#263142;--surface:#151c26;--page:#0d1219}')
+# Dark values follow the UI UX Pro Max design system (slate #0F172A page, #1B2336 cards, green accent).
+FIXED={'#f8fafc':'#0f172a','#f8fafcef':'#0f172aef','#fff':'#1b2336','#ffffff':'#1b2336','#0f172a66':'#00000099'}
+TOKENS=(':root{color-scheme:dark;--blue:#4ade80;--blue-weak:#22c55e1f;--ink:#f8fafc;--muted:#94a3b8;'
+        '--line:#334155;--surface:#1b2336;--page:#0f172a}')
 
 def parse(value):
     h=value[1:]

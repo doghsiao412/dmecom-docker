@@ -162,6 +162,8 @@ python3 -m unittest discover -s . -v
 
 管理台跟隨裝置的系統外觀設定，自動切換淺色或深色，不需要另外設定。深色樣式由 `theme.py` 依淺色樣式自動產生：依顏色用途（文字、背景、邊框、陰影）換算，頁面底色與卡片等主要顏色另外指定。新增的淺色樣式會自動得到深色版本。日期選擇器等瀏覽器原生元件也會跟著切換。
 
+介面設計依 UI UX Pro Max 設計系統（Minimalism & Swiss Style、資料密集型管理台）：中性色使用 slate 色階，主要按鈕為綠色（#22C55E）配深色字，深色模式底色 #0F172A、卡片 #1B2336。字型為 Fira Sans 與 Fira Code（電話號碼、統計數字），由 Google Fonts 載入；無法連網時改用系統字型（中文為蘋方／Noto Sans TC），功能不受影響。文字對比度在淺色與深色模式下皆符合 4.5:1。
+
 ## 通話逐字稿
 
 通話逐字稿由一台 Mac 上的小幫手（`mac-transcriber/`）負責轉換，使用 Apple 內建的語音辨識（SpeechAnalyzer，台灣國語 zh-TW），再用開源的 [FluidAudio](https://github.com/FluidInference/FluidAudio)（v0.17.7）推測每句話是誰說的。辨識完全在 Mac 本機進行，錄音和逐字稿只在 Mac 與 NAS 之間傳送。NAS 只負責存放結果，不做運算。
