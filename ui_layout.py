@@ -1,6 +1,5 @@
 """Responsive sidebar and content shell for the NAS console."""
 import html
-from theme import dark_css
 
 def esc(value):return html.escape(str(value),quote=True)
 ICONS={
@@ -52,11 +51,91 @@ button{border:1px solid transparent;border-radius:8px;background:var(--accent);c
 .stat[href]{color:inherit;text-decoration:none;transition:border-color .15s,background .15s}.stat[href]:hover{border-color:#86efac;background:#f0fdf4}.stat[href]:focus-visible{outline:3px solid #4ade80;outline-offset:3px}.retry-skipped-link{margin:12px 0 0;font-size:12px}.retry-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.retry-tabs a{padding:8px 14px;border:1px solid var(--line);border-radius:8px;color:#64748b;font-size:13px}.retry-tabs a[aria-current=page]{background:var(--blue-weak);border-color:#bbf7d0;color:var(--blue)}.retry-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;margin:0 0 12px;border-bottom:1px solid var(--line)}.retry-toolbar label{margin:0}.retry-bulk-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.retry-table{min-width:780px}.retry-table .retry-error{min-width:210px;max-width:360px;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.7}.retry-table .retry-meta{font-size:12px;color:var(--muted);margin-top:4px}.retry-table .retry-action{margin:0;display:flex;align-items:center;gap:8px}.retry-action button,.retry-toolbar button{min-height:40px;height:40px;padding:9px 12px;line-height:20px;font-size:12px;white-space:nowrap}.retry-empty{padding:34px 0;text-align:center;color:var(--muted)}.retry-note{font-size:12px;color:var(--muted);line-height:1.8}.retry-back{font-size:12px;white-space:nowrap}.retry-pages{display:flex;gap:16px;margin-top:18px;font-size:12px}@media(max-width:540px){.retry-toolbar{align-items:stretch}.retry-bulk-actions{width:100%}.retry-bulk-actions button{flex:1}.retry-table{min-width:760px}}
 .player-transcript{margin-top:10px;border-top:1px solid var(--line);padding-top:2px}.player-transcript summary{font-size:12px;font-weight:650;padding:7px 0}.transcript-status{font-weight:450;color:var(--muted);margin-left:6px}.transcript-body{position:relative;max-height:min(32vh,300px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.player-transcript .transcript-line{display:flex;align-items:flex-start;gap:10px;width:100%;height:auto;min-height:0;min-width:0;text-align:left;justify-content:flex-start;background:transparent;border:0;box-shadow:none;color:var(--ink);padding:6px 8px;margin:0;border-radius:8px;font-size:13px;line-height:1.6;font-weight:400;white-space:normal}.player-transcript .transcript-line:hover{background:#f1f5f9}.player-transcript .transcript-line.current{background:var(--blue-weak);color:#166534}.transcript-line time{flex:none;width:40px;color:#64748b;font-size:12px;font-variant-numeric:tabular-nums;padding-top:2px}.transcript-line span{min-width:0;overflow-wrap:anywhere}.transcript-guess{font-size:12px;color:#a16207;background:#fef9c3;border-radius:6px;padding:5px 8px;margin:4px 0 6px}.speaker-chip{display:inline-block;font-size:11px;font-weight:650;line-height:1.6;border-radius:5px;padding:0 6px;margin-right:6px;background:#eff6ff;color:#1d4ed8;vertical-align:1px}.speaker-chip[data-speaker=B]{background:#f0fdf4;color:#15803d}.speaker-chip[data-speaker=C]{background:#f5f3ff;color:#7c3aed}.speaker-chip[data-speaker=宣告]{background:#f1f5f9;color:#64748b}.transcript-note{font-size:12px;color:var(--muted);margin:6px 0 8px}.player-transcript .transcript-request{font-size:12px;height:auto;min-height:32px;padding:6px 12px;margin-bottom:6px}.transcript-snippet{display:block;white-space:normal;font-size:12px;line-height:1.5;color:#64748b;margin-top:4px;max-width:360px}.transcript-snippet mark{background:#fef08a;color:inherit;border-radius:2px}.transcript-tag{display:inline-block;font-size:11px;color:#64748b;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:6px;vertical-align:1px}.has-recording-player .workspace-main{padding-bottom:min(62vh,540px)}.transcript-progress{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:16px 0}.transcript-progress div{border:1px solid var(--line);border-radius:8px;padding:12px 14px}.transcript-progress span{display:block;font-size:12px;color:#64748b}.transcript-progress strong{font-size:20px;font-variant-numeric:tabular-nums}.install-command{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:12px;user-select:all}
 .phone-number,.stat>strong,.stat-totals strong,.transcript-progress strong,.transcript-line time,.brand-title{font-family:var(--font-mono)}.phone-number{letter-spacing:0}.stat>strong{font-weight:600;letter-spacing:-.5px}.brand-title{font-weight:600;letter-spacing:.5px}a,summary,label:has(input[type=checkbox]),label:has(input[type=radio]),select{cursor:pointer}section{box-shadow:none}.nav-link{transition:background .2s,color .2s}
+/* ===== Neubrutalism (UI UX Pro Max): fixed light, black 3px borders, hard offset shadows, flat bright colours ===== */
+:root{--blue:#1d4ed8;--blue-weak:#ffdb58;--ink:#000;--muted:#404040;--line:#000;--surface:#fff;--page:#fff8e1;--radius:6px;--accent:#ffdb58;--accent-hover:#ffd23f;--on-accent:#000;--hard:4px 4px 0 #000}
+body{background:var(--page)}
+h1{font-weight:800;letter-spacing:-.3px}h2{font-weight:800}
+a{color:var(--blue);font-weight:500}
+small,.muted{color:var(--muted)}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+.sidebar{background:#fff;border-right:3px solid #000}
+.brand-mark{background:var(--accent);color:#000;border:3px solid #000;border-radius:6px;box-shadow:3px 3px 0 #000}
+.brand-title{color:#000;font-weight:700}.brand-subtitle{color:var(--muted)}
+.nav-group-title{color:#000;font-weight:700}
+.nav-link{color:#000;font-weight:500;border:2px solid transparent;border-radius:6px}
+.nav-link:hover{background:#fff8e1;color:#000;border-color:#000}
+.nav-link[aria-current=page]{background:var(--accent);color:#000;font-weight:700;border-color:#000;box-shadow:3px 3px 0 #000}
+.nav-link[aria-current=page]:before{display:none}
+.sidebar-footer{border-top:3px solid #000}.sidebar-device svg{color:#000}.sidebar-meta,.line-note,.line-note b{color:var(--muted)}
+.sidebar-status{color:#000;font-weight:600}
+.status-dot{border:1.5px solid #000;width:9px;height:9px}
+.sidebar-status[data-state=online] .status-dot,.connection-panel[data-state=online] .status-dot{background:#22c55e;box-shadow:none}
+.sidebar-status[data-state=unavailable] .status-dot,.connection-panel[data-state=unavailable] .status-dot{background:#f59e0b}
+.topbar{background:#fff8e1f2;border-bottom:3px solid #000}
+.page-eyebrow{color:#000}.page-subtitle{color:var(--muted)}
+.local-badge{background:#fff;border:2px solid #000;color:#000;font-weight:600;box-shadow:2px 2px 0 #000}
+section{border:3px solid #000;border-radius:6px;box-shadow:6px 6px 0 #000}
+.section-heading p{color:var(--muted)}
+.connection-panel{border:3px solid #000;border-radius:6px;box-shadow:var(--hard);background:#fff}
+.connection-panel[data-state=unavailable]{background:#ffe8a3;border-color:#000}
+.connection-panel[data-state=unavailable] .connection-heading{color:#000}
+.connection-body{border-top:2px solid #000;color:var(--muted)}.connection-last,.connection-toggle{color:var(--muted)}
+button{border:2px solid #000;border-radius:6px;background:var(--accent);color:#000;font-weight:700;box-shadow:3px 3px 0 #000;transition:transform .12s,box-shadow .12s,background .12s}
+button:hover:not(:disabled){background:var(--accent-hover);transform:translate(-1px,-1px);box-shadow:4px 4px 0 #000}
+button:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+button:disabled{box-shadow:none}
+.secondary,.connection-body button,form[action$="/read"] button,form[action$="/refresh"] button,td button,.player-close,.menu-toggle{background:#fff;color:#000;border-color:#000}
+.secondary:hover,.connection-body button:hover,form[action$="/read"] button:hover,form[action$="/refresh"] button:hover,td button:hover{background:#fff8e1}
+form[action$="/restore"] button{background:#ffd0a8;color:#000;border-color:#000}
+.danger{background:#ffb3c1;color:#000;border-color:#000}.danger:hover{background:#ff9eb0}
+.recording-play.playing{background:#000;color:#fff;border-color:#000;box-shadow:2px 2px 0 var(--accent)}
+.player-close,.menu-toggle{box-shadow:2px 2px 0 #000}
+.sidebar-close{box-shadow:none;border:0;background:transparent}
+.nav-overlay,.nav-overlay:hover{box-shadow:none;border:0;background:#0000004d}
+.announcement-switch,.announcement-switch:hover,.player-transcript .transcript-line{background:transparent;border:0;box-shadow:none;transform:none}
+.announcement-switch{color:#000}.announcement-switch[aria-checked=true]{color:#000}
+.switch-track{background:#fff;border:2px solid #000}.switch-thumb{background:#000;top:2px;left:2px;box-shadow:none}
+.announcement-switch[aria-checked=true] .switch-track{background:#22c55e}.announcement-switch[aria-checked=true] .switch-thumb{background:#fff;border:2px solid #000;transform:translateX(18px)}
+input,select{border:2px solid #000;border-radius:6px;color:#000;box-shadow:none}
+input:focus,select:focus{border-color:#000;box-shadow:3px 3px 0 #000}
+input[type=file]{background:#fff}input[type=file]::file-selector-button{background:var(--accent);color:#000;border:2px solid #000;border-radius:4px;font-weight:700}
+label,legend{color:#000}
+fieldset,.line-settings>details,.device-voice{border:2px solid #000;border-radius:6px}
+.stat{background:#fff;border:2px solid #000;border-radius:6px;box-shadow:3px 3px 0 #000}
+.stat>span,.stat>small{color:var(--muted)}.stat>strong{color:#000}
+.stat.metric-warning{background:#ffe8a3}.stat.metric-warning>strong{color:#000}
+.stat[href]{transition:transform .12s,box-shadow .12s}.stat[href]:hover{background:#fff8e1;border-color:#000;transform:translate(-1px,-1px);box-shadow:4px 4px 0 #000}
+.quick-ranges a,.period-tabs a,.retry-tabs a,.settings-jump a{background:#fff;border:2px solid #000;color:#000;font-weight:600;box-shadow:2px 2px 0 #000}
+.quick-ranges a:hover,.period-tabs a:hover,.retry-tabs a:hover,.settings-jump a:hover{background:#fff8e1;color:#000;text-decoration:none}
+.quick-ranges a[aria-current=true],.period-tabs a[aria-current=true],.retry-tabs a[aria-current=page]{background:#000;color:#fff;border-color:#000;box-shadow:2px 2px 0 var(--accent)}
+.filter-actions a,#recording-filters+small,.seconds-range span{color:var(--muted)}
+.stat-totals div,.transcript-progress div{border:2px solid #000;border-radius:6px;background:#fff}
+.stat-totals span,.transcript-progress span{color:var(--muted)}
+.scroll{border:2px solid #000;border-radius:6px}
+th{background:var(--accent);color:#000;font-weight:700;border-bottom:3px solid #000}
+td{color:#000;border-bottom:1px solid #000}
+tbody tr:hover td{background:#fff8e1}
+.phone-number{color:#000}
+.direction-tag{border:1.5px solid #000;color:#000;background:#e5e5e5;font-weight:600}
+.direction-tag.incoming{background:#a8ecea;color:#000}.direction-tag.outgoing{background:#b4e1ff;color:#000}
+.type-note{color:#b91c1c;font-weight:600}.type-note.auto{color:#6d28d9}
+.workspace-main>p.ok:not(:empty){background:#c8f0da;border:2px solid #000;color:#000;box-shadow:3px 3px 0 #000}
+.error,#backup-error.error{color:#b91c1c}.ok{color:#166534}
+.recording-player{border:3px solid #000;border-radius:6px;box-shadow:6px 6px 0 #000}
+.player-eyebrow{color:var(--muted)}
+.player-transcript{border-top:2px solid #000}
+.player-transcript .transcript-line:hover{background:#fff8e1}.player-transcript .transcript-line.current{background:var(--accent);color:#000}
+.transcript-line time{color:var(--muted)}
+.speaker-chip{border:1.5px solid #000;color:#000;background:#b4e1ff}.speaker-chip[data-speaker=B]{background:#a8ecea;color:#000}.speaker-chip[data-speaker=C]{background:#d9ccff;color:#000}.speaker-chip[data-speaker=宣告]{background:#e5e5e5;color:#000}
+.transcript-guess{background:#ffe8a3;color:#000;border:1.5px solid #000}
+.transcript-snippet{color:var(--muted)}.transcript-snippet mark{background:var(--accent)}
+.transcript-tag{border:1.5px solid #000;color:#000}
+.install-command{background:#fff;border:2px solid #000}
+.retry-toolbar{border-bottom:2px solid #000}
+.backup-overview>details{border-top:2px solid #000}.backup-overview>details>summary,.backup-overview>details p,.backup-progress p{color:var(--muted)}
+summary{color:#000;font-weight:600}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
 '''
-CSS+=dark_css(CSS,tokens=True)
-# Purple loses contrast in the automatic dark mapping; set its dark tone by hand (violet-300).
-CSS+='@media (prefers-color-scheme:dark){.type-note.auto{color:#c4b5fd}.speaker-chip[data-speaker=C]{color:#c4b5fd}}'
 SCRIPT=r'''
 <script>(()=>{const toggle=document.getElementById('menu-toggle'),sidebar=document.getElementById('sidebar'),workspace=document.getElementById('workspace'),overlay=document.getElementById('nav-overlay'),close=document.getElementById('sidebar-close'),mobile=matchMedia('(max-width:860px)');let previous=null;function setOpen(open){if(!mobile.matches)open=false;document.body.classList.toggle('nav-open',open);toggle.setAttribute('aria-expanded',String(open));if(mobile.matches)sidebar.setAttribute('aria-hidden',String(!open));else sidebar.removeAttribute('aria-hidden');if(open)previous=document.activeElement;workspace.inert=open;sidebar.inert=mobile.matches&&!open;if(open){close.focus()}else if(previous){previous.focus();previous=null}}toggle.addEventListener('click',()=>setOpen(true));close.addEventListener('click',()=>setOpen(false));overlay.addEventListener('click',()=>setOpen(false));document.addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false)});sidebar.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>setOpen(false)));sidebar.addEventListener('keydown',e=>{if(e.key!=='Tab'||!document.body.classList.contains('nav-open'))return;const all=[...sidebar.querySelectorAll('button,a')].filter(n=>n.getClientRects().length),first=all[0],last=all[all.length-1];if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}});mobile.addEventListener('change',()=>setOpen(false));setOpen(false)})();
 </script>
@@ -69,4 +148,4 @@ def page_shell(title,content,connection,state):
     sidebar='<aside id="sidebar" class="sidebar" aria-label="功能欄"><button type="button" id="sidebar-close" class="sidebar-close" aria-label="關閉功能選單">'+icon('close')+'</button><a class="brand" href="/"><span class="brand-mark">'+icon('wave')+'</span><span class="brand-title">DMECOM<span class="brand-subtitle">錄音管理台</span></span></a><nav class="sidebar-nav" aria-label="主要功能"><div class="nav-group"><div class="nav-group-title">錄音工作區</div>'+nav('/','錄音與備份','wave')+nav('/stats','通話統計','chart')+nav('/transcripts','逐字稿','text')+nav('/live','即時監聽','phone')+'</div><div class="nav-group"><div class="nav-group-title">管理</div>'+nav('/voices','招呼語','audio')+nav('/announcement','接聽宣告','notice')+nav('/settings','設備設定','settings')+'</div></nav><div class="sidebar-footer"><div class="sidebar-device">'+icon('server')+'DAR-A4100LS</div><div class="sidebar-meta">NAS 本地備份 · Tailscale 存取</div><div id="sidebar-connection" class="sidebar-status" data-state="'+esc(state.get('status','unknown'))+'"><span class="status-dot"></span><span id="sidebar-connection-label">'+esc(label)+'</span></div><div class="line-note"><b>正式使用</b>　線路 1<br><b>功能測試</b>　線路 2–4</div></div></aside>'
     if title=='重試錄音管理':page_title,subtitle='重試錄音管理','查看備份失敗原因、略過或恢復重試。'
     header='<header class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="開啟功能選單" aria-controls="sidebar" aria-expanded="false">'+icon('menu')+'</button><div class="page-heading"><div class="page-eyebrow">DMECOM / 錄音管理</div><h1>'+esc(page_title)+'</h1><p class="page-subtitle">'+esc(subtitle)+'</p></div><span class="local-badge">'+icon('server')+'NAS 本地管理</span></header>'
-    return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap"><title>'+esc(title)+' · DMECOM</title><style>'+CSS+'</style></head><body><a class="skip-link" href="#main-content">跳到主要內容</a>'+sidebar+'<button type="button" id="nav-overlay" class="nav-overlay" aria-label="關閉功能選單" tabindex="-1"></button><div class="workspace" id="workspace">'+header+'<main id="main-content" class="workspace-main" tabindex="-1">'+connection+content+'</main></div>'+SCRIPT+'</body></html>'
+    return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700;800&display=swap"><title>'+esc(title)+' · DMECOM</title><style>'+CSS+'</style></head><body><a class="skip-link" href="#main-content">跳到主要內容</a>'+sidebar+'<button type="button" id="nav-overlay" class="nav-overlay" aria-label="關閉功能選單" tabindex="-1"></button><div class="workspace" id="workspace">'+header+'<main id="main-content" class="workspace-main" tabindex="-1">'+connection+content+'</main></div>'+SCRIPT+'</body></html>'
