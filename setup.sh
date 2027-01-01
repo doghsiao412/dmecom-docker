@@ -55,7 +55,7 @@ OLD_USER="$(cfg_get username)"; OLD_PASS="$(cfg_get password)"; OLD_LISTEN="$(cf
 
 # --- Recording folder -----------------------------------------------------
 say "1/4 錄音存放位置"
-echo "錄音、索引和逐字稿都存在這個資料夾。Synology 建議先在 File Station 建一個共用資料夾。"
+echo "錄音和索引都存在這個資料夾。Synology 建議先在 File Station 建一個共用資料夾。"
 while true; do
   ask "資料夾完整路徑" "${OLD_DATA:-/volume1/電話錄音}"; DATA="$REPLY"
   [[ "$DATA" == /* ]] || { echo "請輸入以 / 開頭的完整路徑。"; continue; }

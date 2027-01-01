@@ -91,6 +91,19 @@ class QueryTests(unittest.TestCase):
         self.assertIn('&lt;b&gt;&amp;x', sheet)
         self.assertEqual(recording_query.column(27), 'AA')
 
+    def test_data_of_the_removed_transcript_feature_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as td:
+            archive = populate(td)
+            with archive.db() as db:
+                db.execute('CREATE TABLE transcripts(day TEXT, key TEXT, text TEXT)')
+                db.execute("INSERT INTO transcripts VALUES('2026-09-30','0','舊內容')")
+            again = Archive(td)
+            row = again.search(phone='0912345678')['rows'][0]
+            self.assertNotIn('transcript', row)
+            self.assertEqual(len(recording_query.export_row(row)), len(recording_query.EXPORT_HEADER))
+            self.assertEqual(recording_query.EXPORT_HEADER[-1], '備份狀態')
+            with again.db() as db: self.assertEqual(db.execute('SELECT text FROM transcripts').fetchone()[0], '舊內容')
+
 class FilterParsingTests(unittest.TestCase):
     def test_parse_round_trip_and_defaults(self):
         q = {'start': [''], 'end': [''], 'call_type': ['missed'], 'line': ['2'], 'min_seconds': ['5'], 'max_seconds': [''], 'sort': ['time_desc']}
@@ -136,6 +149,13 @@ class QueryHTTPTests(unittest.TestCase):
         page = body.decode()
         self.assertIn('來電未接', page); self.assertIn('0912345678', page); self.assertNotIn('0222222222', page)
         for text in ('通話類型', '線路', '排序', '匯出 Excel', '/stats?'): self.assertIn(text, page)
+
+    def test_transcript_pages_and_helper_api_are_gone(self):
+        with urllib.request.urlopen(self.url + '/?start=&end=&text=abc') as r: page = r.read().decode()
+        self.assertNotIn('逐字稿', page); self.assertNotIn('name="text"', page); self.assertIn('recording-player', page)
+        for path, data in [('/transcripts', None), ('/api/transcript?date=2026-09-30&key=0', None), ('/api/transcriber/claim', b'{}')]:
+            with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(self.url + path, data)
+            self.assertIn(e.exception.code, (400, 403, 404))
 
     def test_stats_page_and_period_tabs(self):
         _, body = self.get('/stats?start=&end=&period=month')

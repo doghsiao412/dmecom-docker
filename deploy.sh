@@ -34,12 +34,13 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 INCOMING=/tmp/dmecom-deploy-$STAMP.tar
 echo "Deploying $REV ($(git log -1 --format=%s)) to $HOST:$DIR"
 
-# The Mac transcriber helper runs on a Mac, not on the NAS.
-git archive --format=tar HEAD -- . ':(exclude)mac-transcriber' ':(exclude).github' | ssh "$HOST" "cat > '$INCOMING'"
+# Files once in the repository but gone from HEAD: unpacking alone would leave them on the NAS.
+REMOVED=$(git log --diff-filter=D --name-only --format= HEAD -- '*.py' | sort -u | grep -E '^[A-Za-z0-9_]+\.py$' | while read -r f; do git cat-file -e "HEAD:$f" 2>/dev/null || echo "$f"; done | paste -sd, - || true)
+git archive --format=tar HEAD -- . ':(exclude).github' | ssh "$HOST" "cat > '$INCOMING'"
 
-ssh "$HOST" bash -s -- "$DIR" "$DOCKER" "$IMAGE" "$CONTAINER" "$REV" "$STAMP" "$INCOMING" "$KEEP" <<'REMOTE'
+ssh "$HOST" bash -s -- "$DIR" "$DOCKER" "$IMAGE" "$CONTAINER" "$REV" "$STAMP" "$INCOMING" "$KEEP" "$REMOVED" <<'REMOTE'
 set -euo pipefail
-DIR=$1 DOCKER=$2 IMAGE=$3 CONTAINER=$4 REV=$5 STAMP=$6 INCOMING=$7 KEEP=$8
+DIR=$1 DOCKER=$2 IMAGE=$3 CONTAINER=$4 REV=$5 STAMP=$6 INCOMING=$7 KEEP=$8 REMOVED=${9:-}
 D="sudo -n $DOCKER"
 REPO=${IMAGE%%:*}
 TAG=before-deploy-$STAMP
@@ -50,7 +51,7 @@ step(){ printf '\n== %s\n' "$*"; }
 
 step "Rollback point $REPO:$TAG"
 $D image inspect "$IMAGE" >/dev/null 2>&1 && $D tag "$IMAGE" "$REPO:$TAG"
-existing=$(tar -tf "$INCOMING" | grep -v '/$' | while read -r f; do [ -e "$f" ] && printf '%s\n' "$f"; done || true)
+existing=$({ tar -tf "$INCOMING" | grep -v '/$'; printf '%s\n' "$REMOVED" | tr , '\n' | sed '/^$/d'; } | while read -r f; do [ -e "$f" ] && printf '%s\n' "$f"; done || true)
 if [ -n "$existing" ]; then printf '%s\n' "$existing" | tar -cf ".deploy/files-$TAG.tar" -T -; else tar -cf ".deploy/files-$TAG.tar" -T /dev/null; fi
 
 restore_files(){
@@ -61,6 +62,8 @@ restore_image(){ $D image inspect "$REPO:$TAG" >/dev/null 2>&1 && $D tag "$REPO:
 
 step "Unpack $REV"
 tar -xf "$INCOMING" --no-same-owner
+# Already saved in files-$TAG.tar above, so a rollback brings them back.
+printf '%s\n' "$REMOVED" | tr , '\n' | sed '/^$/d' | while read -r f; do [ ! -e "$f" ] || { rm -f "$f"; echo "removed $f"; }; done
 
 step "Build"
 if ! $D compose build; then restore_files; restore_image; echo "Build failed; files restored, container untouched." >&2; exit 1; fi

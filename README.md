@@ -15,7 +15,6 @@ DMECOM DAR-A4100LS 電話錄音機的 Docker／NAS 管理台。以 NAS 保存錄
 - 招呼語可設定顯示名稱；名稱存於 NAS，不更改設備檔名。
 - 每線接聽宣告開關、音檔選擇、寫入前版本核對與最近變更還原。
 - 線路響鈴、接聽時限、每週答錄時段，以及設備時間讀取與校正。
-- 通話逐字稿：由 Mac 小幫手以 Apple 內建語音辨識在本機轉換，可播放對照與搜尋內容。
 - 左側功能選單、桌面／平板／手機版型。
 
 答錄排程保存在錄音機內，由設備依自身時間執行；備份排程及顯示名稱保存在 NAS。
@@ -83,7 +82,6 @@ docker compose stop
 | --- | --- |
 | `/` | 錄音、篩選、播放、下載與備份概況 |
 | `/stats` | 通話統計 |
-| `/transcripts` | 逐字稿進度與 Mac 小幫手安裝 |
 | `/voices` | 設備招呼語、顯示名稱、預聽與上傳 |
 | `/announcement` | 接聽宣告開關及音檔選擇 |
 | `/settings` | 線路、每週答錄、設備時間及備份排程 |
@@ -109,9 +107,10 @@ docker compose stop
 | `pickup-announcements/` | 接聽宣告設定及還原記錄 |
 | `connection-status.json` | 最後連線狀態 |
 | `device-clock.json` | 設備時間讀取快照 |
-| `transcriber.json` | 逐字稿小幫手的連線金鑰 |
 
 `config.json` 與 `state/` 另行掛載。更新／重建映像不會移除上述資料。備份整個資料資料夾時也應保存設定與還原記錄。
+
+舊版的通話逐字稿功能已移除。`archive.sqlite` 裡的 `transcripts` 資料表和 `transcriber.json` 若存在，程式不再讀寫，也不會刪除。
 
 `archive_migration.py`、`pcm_cleanup.py` 為既有資料格式遷移工具；新安裝不必執行。遷移流程會核對音訊與保存記錄，詳見程式說明。
 
@@ -142,7 +141,7 @@ DMECOM_HOST=admin@nas-address
 DMECOM_DIR=/volume1/docker/dmecom
 ```
 
-腳本會依序：上傳目前 commit、保留還原點（映像檔標記 `before-deploy-日期時間` 及被覆蓋檔案的副本，存在 NAS 專案的 `.deploy/`）、建置、在斷網的暫時容器中執行完整測試、重建容器並等待健康檢查。測試失敗時不會動到運作中的容器；新容器未通過健康檢查時，自動換回先前的映像檔與檔案。有未 commit 的修改時會拒絕部署。NAS 使用者需可免密碼以 sudo 執行 docker；`config.json`、`.env`、`state/` 與錄音資料不受影響。預設保留最近 5 個還原點。
+腳本會依序：上傳目前 commit、保留還原點（映像檔標記 `before-deploy-日期時間` 及被覆蓋或移除檔案的副本，存在 NAS 專案的 `.deploy/`）、清掉倉庫已移除的舊程式檔、建置、在斷網的暫時容器中執行完整測試、重建容器並等待健康檢查。測試失敗時不會動到運作中的容器；新容器未通過健康檢查時，自動換回先前的映像檔與檔案。有未 commit 的修改時會拒絕部署。NAS 使用者需可免密碼以 sudo 執行 docker；`config.json`、`.env`、`state/` 與錄音資料不受影響。預設保留最近 5 個還原點。
 
 還原方式：在倉庫 `git revert` 後重新部署；或在 NAS 上把還原點標記改回 `dmecom-nas:local`，並解開 `.deploy/files-before-deploy-…tar` 後執行 `docker compose up -d --no-build`。
 
@@ -177,31 +176,10 @@ DMECOM_DIR=/volume1/docker/dmecom
 
 側欄「通話統計」（/stats）依天、週（星期一起）、月、季、年統計總數、來電（含自動回應）、去電、來電未接、未錄音與錄音總長，可設定日期範圍並沿用清單的其他條件；從清單進入時預設不限日期。
 
-「匯出 Excel」下載目前條件的全部記錄（不分頁，上限 100,000 筆）為 .xlsx，欄位為時間、線路、來去電、類型、電話、錄音秒數、通話秒數、響鈴次數、備份狀態與逐字稿。電話以文字儲存，保留開頭的 0。以上功能只讀取 NAS 資料，不需要答錄機連線。
+「匯出 Excel」下載目前條件的全部記錄（不分頁，上限 100,000 筆）為 .xlsx，欄位為時間、線路、來去電、類型、電話、錄音秒數、通話秒數、響鈴次數與備份狀態。電話以文字儲存，保留開頭的 0。以上功能只讀取 NAS 資料，不需要答錄機連線。
 
 ## 介面風格
 
-介面採 UI UX Pro Max 設計系統的 Neubrutalism（新粗野主義）：奶油色底、3px 黑框、硬陰影、黃色主要按鈕配黑字，來去電、說話者等標籤使用平塗亮色並加黑框。固定使用淺色，不隨系統切換深色。字型為 Fira Sans 與 Fira Code（電話號碼、統計數字），由 Google Fonts 載入；無法連網時改用系統字型（中文為蘋方／Noto Sans TC），功能不受影響。文字對比度符合 4.5:1。
+介面採 UI UX Pro Max 設計系統的 Neubrutalism（新粗野主義）：奶油色底、3px 黑框、硬陰影、黃色主要按鈕配黑字，來去電等標籤使用平塗亮色並加黑框。固定使用淺色，不隨系統切換深色。字型為 Fira Sans 與 Fira Code（電話號碼、統計數字），由 Google Fonts 載入；無法連網時改用系統字型（中文為蘋方／Noto Sans TC），功能不受影響。文字對比度符合 4.5:1。
 
 `theme.py` 保留依淺色樣式換算深色樣式的函式（附測試），目前頁面未使用。
-
-## 通話逐字稿
-
-通話逐字稿由一台 Mac 上的小幫手（`mac-transcriber/`）負責轉換，使用 Apple 內建的語音辨識（SpeechAnalyzer，台灣國語 zh-TW），再用開源的 [FluidAudio](https://github.com/FluidInference/FluidAudio)（v0.17.7）推測每句話是誰說的。辨識完全在 Mac 本機進行，錄音和逐字稿只在 Mac 與 NAS 之間傳送。NAS 只負責存放結果，不做運算。
-
-- 小幫手向 NAS 領取工作，下載已備份的 PCM，轉成帶時間點的段落後交回。新的電話先轉，舊錄音從最近的往回補。
-- 播放錄音時，播放器下方顯示逐字稿：會標出正在講的那句，點句子就跳到那個時間點。還沒轉的電話可以按「優先轉這通」插隊，轉失敗的可以重新轉換。
-- 錄音清單新增「通話內容」條件，可搜尋已轉好的逐字稿，結果會顯示命中的片段。統計和 Excel 匯出也會套用這個條件，Excel 另外多一欄逐字稿。
-- 逐字稿會標出「說話者 A／B」，開頭的錄音宣告另外標成「語音宣告」。說話者是依聲音特徵推測的，電話是 8 kHz 單聲道、雙方混在同一軌，實測 5 通約一半分得像樣，所以畫面上會註明「僅供參考」。匯出和搜尋用的文字會一人一行，例如 `A：您好`。
-- 小幫手升級後，較早轉好、還沒有分說話者的逐字稿會在新電話都轉完後重新處理；處理期間舊逐字稿照常顯示。
-- 側欄「逐字稿」（`/transcripts`）顯示轉換進度、小幫手最後連線時間、失敗清單和安裝指令。
-
-需求：Apple 晶片的 Mac，macOS 26 以上。在「逐字稿」頁複製安裝指令，到那台 Mac 的終端機執行；指令會從 GitHub 下載並安裝，再執行一次就是更新：
-
-```sh
-cd ~/Downloads && curl -fsSL https://github.com/doghsiao412/dmecom-docker/archive/refs/heads/main.tar.gz | tar xz && cd dmecom-docker-main/mac-transcriber && ./install.sh http://NAS位址:8766 連線金鑰
-```
-
-安裝腳本預設下載 GitHub Release 裡編譯好的小幫手（不需要 Xcode）；加上第三個參數 `--build` 則用 `swift build` 從原始碼編譯。接著確認 NAS 連線、下載中文語音模型和約 21 MB 的說話者模型，最後設成登入後自動在背景執行（LaunchAgent）。執行記錄寫在 `~/Library/Logs/dmecom-transcriber.log`，執行 `./uninstall.sh` 可以移除。
-
-有工作時，小幫手會讓 Mac 保持清醒；佇列清空後，就恢復系統原本的睡眠設定。Mac 睡眠或關機時轉換會暫停，恢復後自動接續。連線金鑰在第一次啟動時自動產生，存在資料目錄的 `transcriber.json`；小幫手的接口用這把金鑰驗證，不接受管理台以外的表單來源。
